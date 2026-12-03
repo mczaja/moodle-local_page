@@ -10,5 +10,5 @@
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
 
-    RewriteRule ^([a-zA-Z0-9._-]+)/?$ index.php?menuname=$1 [QSA,L]
+    RewriteRule ^([a-zA-Z0-9_-]+)/?$ index.php?menuname=$1 [QSA,L]
 </IfModule>
