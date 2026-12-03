@@ -302,16 +302,39 @@ class pages_edit_product_form extends moodleform {
      * The access level is refused when local_page_access_level_error() names a reason: a capability the
      * site does not define, or a list of negations alone.
      *
+     * The Open Graph image is refused unless its content is the picture its name says
+     * (local_page_ogimage_is_image()): the file manager checks only the name, and the image is served inline.
+     *
      * @param array $data Submitted values, "fieldname" => value
      * @param array $files Uploaded files
      * @return array Errors keyed by element name, empty when everything is acceptable
      */
     public function validation($data, $files) {
+        global $USER;
+
         $errors = parent::validation($data, $files);
 
         $accesslevelerror = local_page_access_level_error((string) ($data['accesslevel'] ?? ''));
         if ($accesslevelerror !== null) {
             $errors['accesslevel'] = $accesslevelerror;
+        }
+
+        $ogdraftitemid = (int) ($data['ogimage_filemanager'] ?? 0);
+        if ($ogdraftitemid > 0) {
+            $ogdraftfiles = get_file_storage()->get_area_files(
+                context_user::instance($USER->id)->id,
+                'user',
+                'draft',
+                $ogdraftitemid,
+                'id',
+                false
+            );
+            foreach ($ogdraftfiles as $ogdraftfile) {
+                if (!local_page_ogimage_is_image($ogdraftfile)) {
+                    $errors['ogimage_filemanager'] = get_string('edit_ogimage_notimage', 'local_page');
+                    break;
+                }
+            }
         }
 
         return $errors;

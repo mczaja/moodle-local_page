@@ -92,12 +92,15 @@ if (!$canview) {
         }
     }
 
+    // Advertise the image only when pluginfile.php will serve it; see local_page_ogimage_is_servable().
     $fs = get_file_storage();
-    $files = $fs->get_area_files($context->id, 'local_page', 'ogimage', $custompage->id, 'sortorder', false);
+    $files = local_page_ogimage_is_servable($custompage)
+        ? $fs->get_area_files($context->id, 'local_page', 'ogimage', $custompage->id, 'sortorder', false)
+        : [];
 
     if ($files) {
         $file = reset($files);
-        if (!$file->is_directory()) {
+        if (local_page_ogimage_is_image($file)) {
             $imageurl = moodle_url::make_pluginfile_url(
                 $file->get_contextid(),
                 $file->get_component(),

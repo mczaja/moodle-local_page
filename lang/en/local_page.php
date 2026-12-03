@@ -56,6 +56,7 @@ $string['edit_head'] = "Content for &lt;head&gt;";
 $string['edit_htmlhead'] = "HTML &lt;head&gt;";
 $string['edit_navigation'] = "Navigation Settings";
 $string['edit_ogimage'] = "Open Graph Image File";
+$string['edit_ogimage_notimage'] = 'This is not a JPEG, PNG or WebP picture of the kind its file name says. The Open Graph image is served to everybody who may read the page, visitors and link-preview services included, so only the image itself is accepted: upload the picture, saved under its own format\'s extension.';
 $string['edit_pagedisplay'] = "Page Display Settings";
 $string['form'] = 'Form';
 $string['form_field_content'] = "Form Details";
