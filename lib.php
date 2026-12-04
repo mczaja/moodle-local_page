@@ -477,3 +477,17 @@ function local_page_access_level_error(string $accesslevel): ?string {
     }
     return null;
 }
+
+/**
+ * The page type of a page's view, which core also writes as the id of the page's body.
+ *
+ * A page the viewer may not read is named like a page that does not exist, so that asking for a draft
+ * or a restricted page by its friendly URL tells nobody it exists or what its id is.
+ *
+ * @param object $page Row from {local_page} (stdClass) or {@see \local_page\custompage}
+ * @return string "local-page-id-<id>" for a page the viewer may read, "local-page-id-0" otherwise
+ */
+function local_page_page_type(object $page): string {
+    $id = local_page_user_can_view_page($page) ? (int) $page->id : 0;
+    return 'local-page-id-' . $id;
+}
