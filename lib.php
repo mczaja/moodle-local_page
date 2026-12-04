@@ -102,6 +102,84 @@ function local_page_ogimage_filemanager_options(): array {
 }
 
 /**
+ * Whether a stored file is an Open Graph image this plugin advertises and serves.
+ *
+ * The file manager applies accepted_types to the file name only, and the file store types a file by its
+ * extension, so an SVG (markup, able to carry a script) or any other file saved as cover.png was stored,
+ * typed image/png and served inline. Both checks below are needed: the name must carry one of the
+ * accepted extensions, which keeps out a genuine SVG (a web image to core), and
+ * stored_file::is_valid_image() must pass, which requires the type read from the content to be the type
+ * the name gives.
+ *
+ * @param stored_file $file The file, in the ogimage area or in a user's draft area
+ * @return bool
+ */
+function local_page_ogimage_is_image(stored_file $file): bool {
+    if ($file->is_directory()) {
+        return false;
+    }
+
+    $types = new \core_form\filetypes_util();
+    $accepted = $types->normalize_file_types(local_page_ogimage_filemanager_options()['accepted_types']);
+    if (!$types->is_allowed_file_type($file->get_filename(), $accepted)) {
+        return false;
+    }
+
+    return $file->is_valid_image();
+}
+
+/**
+ * Whether a timestamp falls inside a page's publish window.
+ *
+ * A bound of 0 (or a missing one) means no bound. local_page_user_can_view_page() and
+ * local_page_ogimage_is_servable() both read the window through this function, so a page and its
+ * Open Graph image cannot disagree about when the page is published.
+ *
+ * @param object $page Row from {local_page} (stdClass) or {@see \local_page\custompage}
+ * @param int $now Unix timestamp to test the window against
+ * @return bool
+ */
+function local_page_publish_window_is_open(object $page, int $now): bool {
+    $start = (int) ($page->pagedate ?? 0);
+    $end = (int) ($page->enddate ?? 0);
+
+    if ($start > 0 && $start > $now) {
+        return false;
+    }
+    if ($end > 0 && $end < $now) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Whether a page is in a state in which its Open Graph image may be served.
+ *
+ * True only for a saved page that is not deleted, has status 'live' and is inside its publish window.
+ *
+ * This is the state half of the gate and reads no capability: the file route also asks
+ * local_page_user_can_view_page(), so the image goes only to somebody who may read its page. A page that
+ * anonymous visitors may read keeps its link preview, since a preview service fetches the image as one.
+ *
+ * @param object $page Row from {local_page} (stdClass) or {@see \local_page\custompage}
+ * @return bool
+ */
+function local_page_ogimage_is_servable(object $page): bool {
+    if ((int) ($page->id ?? 0) <= 0) {
+        return false;
+    }
+    if ((int) ($page->deleted ?? 0) !== 0) {
+        return false;
+    }
+    if (($page->status ?? '') !== 'live') {
+        return false;
+    }
+
+    return local_page_publish_window_is_open($page, time());
+}
+
+/**
  * Whether the current user may view a local page under the same rules as the public renderer.
  *
  * Mirrors local_page_renderer::showpage() access checks (status, dates, onlyloggedin, accesslevel,
@@ -148,16 +226,7 @@ function local_page_user_can_view_page(object $page): bool {
         return $canaccess && $permissions;
     }
 
-    $now = time();
-    if ($page->pagedate > 0 && $page->enddate > 0) {
-        $istimevalid = $page->pagedate <= $now && $page->enddate >= $now && $page->status === 'live' && $permissions;
-    } else if ($page->pagedate > 0 && $page->enddate <= 0) {
-        $istimevalid = $page->pagedate <= $now && $page->status === 'live' && $permissions;
-    } else if ($page->pagedate <= 0 && $page->enddate > 0) {
-        $istimevalid = $page->enddate >= $now && $page->status === 'live' && $permissions;
-    } else {
-        $istimevalid = $page->status === 'live' ? $permissions : false;
-    }
+    $istimevalid = local_page_publish_window_is_open($page, time()) && $page->status === 'live' && $permissions;
 
     return $canaccess && $istimevalid;
 }
@@ -302,6 +371,7 @@ function local_page_user_can_serve_pagecontent_file(int $contextid, string $file
  * @return bool false if the file not found, just send the file otherwise and do not return anything
  */
 function local_page_pluginfile($course, $birecordorcm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    global $DB;
 
     // Check the contextlevel is as expected for local plugins.
     if ($context->contextlevel != CONTEXT_SYSTEM) {
@@ -363,11 +433,32 @@ function local_page_pluginfile($course, $birecordorcm, $context, $filearea, $arg
         // For ogimage, we expect the itemid to be in the args.
         $itemid = array_shift($args); // Get the item ID for the Open Graph image.
 
+        // A page id is digits only: the cast below would read "12abc" as page 12.
+        if (!ctype_digit((string) $itemid)) {
+            return false;
+        }
+        $itemid = (int) $itemid;
+
+        // The item id is the page id: serve the image only while that page is published, and only to
+        // somebody who may read the page, since the address is made of a page number and a file name.
+        $ogimagepage = $DB->get_record('local_page', ['id' => $itemid]);
+        if (!$ogimagepage || !local_page_ogimage_is_servable($ogimagepage)) {
+            return false;
+        }
+        if (!local_page_user_can_view_page($ogimagepage)) {
+            return false;
+        }
+
         // Construct the file path (ogimages are typically stored in root path).
         $filepath = '/';
 
         // Retrieve the Open Graph image file from storage.
         $file = $fs->get_file($context->id, 'local_page', 'ogimage', $itemid, $filepath, $filename);
+
+        // Serve only a picture of the type its name says, however the file reached the area.
+        if ($file && !local_page_ogimage_is_image($file)) {
+            return false;
+        }
     }
 
     // Check if file was found and is not a directory.
