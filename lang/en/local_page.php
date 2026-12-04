@@ -119,7 +119,7 @@ $string['onlyloggedin_description_help'] = "<ul>
     <li>Guest users will see a message that the page is only visible to logged in users.</li>
 </ul>";
 $string['page'] = 'Page';
-$string['page:addpages'] = 'Add and edit custom site pages (trusted HTML, raw head meta, and Content HTML—declared as RISK_XSS). The default course creator role can perform this site-wide; assign only to roles that should be able to inject arbitrary markup for all visitors.';
+$string['page:addpages'] = 'Add and edit custom site pages (trusted HTML, raw head meta, and Content HTML—declared as RISK_XSS). Only the manager role has it by default; assign it only to roles that should be able to put arbitrary markup in front of every visitor.';
 $string['page_content'] = 'Content of the Page';
 $string['page_content_description'] = 'Enter the content for the page here.';
 $string['page_date'] = 'Publication Date';
