@@ -141,7 +141,7 @@ if (!$canview) {
     }
 }
 
-$PAGE->set_pagetype('local-page-id-' . max(0, (int) $custompage->id));
+$PAGE->set_pagetype(local_page_page_type($custompage));
 
 // Obtain the renderer for the local_page plugin to output the page content.
 $renderer = $PAGE->get_renderer('local_page');
