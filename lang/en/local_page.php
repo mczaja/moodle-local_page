@@ -27,7 +27,19 @@
 
 // Strings for the settings page.
 $string['accesslevel'] = 'Required capability';
-$string['accesslevel_help'] = 'Optional comma-separated Moodle capabilities that further restrict who can view this page (in addition to status, dates, and "only logged in"). <strong>Evaluation is left-to-right with OR-style results:</strong> each entry is applied only while access is not yet granted; a plain capability name grants access if the user has that capability; a name prefixed with <strong>!</strong> grants access if the user does <em>not</em> have that capability. Once an entry grants access, remaining entries are ignored—order matters when you mix positive and negated rules. Example: <code>moodle/course:view, !moodle/site:config</code> allows any user with course view who is not a full site administrator. Leave empty for no extra capability gate.';
+$string['accesslevel_help'] = 'Capabilities a reader must or must not hold to see this page, as a comma-separated list. It applies on top of "Status", the publication dates and "Only Logged In".
+
+* A capability name, such as <code>moodle/course:create</code>, admits a reader who holds it. When the list names several, holding any one of them is enough.
+* A name starting with **!**, such as <code>!moodle/category:manage</code>, turns away a reader who holds that capability, whatever else they hold.
+* The order of the entries does not matter, and an empty entry is ignored.
+* A list made only of names starting with **!** is refused: it would admit every visitor who holds none of them, anonymous ones included.
+* Site administrators always see the page.
+
+**Example**: <code>moodle/course:create, !moodle/category:manage</code> shows the page to course creators and not to category managers, who hold both capabilities.
+
+Leave the field empty to restrict nothing beyond the page\'s other settings.';
+$string['accesslevel_negationonly'] = 'The required capability cannot be made up of negated entries only. A rule such as <code>!moodle/site:config</code> grants the page to every visitor who does <em>not</em> hold that capability, anonymous ones included, so it restricts nothing. Add a positive capability alongside the negation.';
+$string['accesslevel_unknowncapability'] = 'The capability \'{$a}\' does not exist on this site. Check the spelling and use the full name, such as <code>moodle/site:config</code>.';
 $string['addpage'] = "Add New Page";
 $string['addpages'] = "Add Multiple Pages";
 $string['backtolist'] = "Return to Pages List";

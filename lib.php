@@ -133,19 +133,8 @@ function local_page_user_can_view_page(object $page): bool {
     }
 
     $canaccess = true;
-    if (!empty($page->accesslevel) && trim($page->accesslevel) !== '') {
-        $canaccess = false;
-        $levels = explode(',', $page->accesslevel);
-        foreach ($levels as $level) {
-            if ($canaccess != true) {
-                if (stripos($level, '!') !== false) {
-                    $level = str_replace('!', '', $level);
-                    $canaccess = has_capability(trim($level), $context) ? false : true;
-                } else {
-                    $canaccess = has_capability(trim($level), $context) ? true : false;
-                }
-            }
-        }
+    if (!empty($page->accesslevel)) {
+        $canaccess = local_page_access_level_allows((string) $page->accesslevel, $context);
     }
 
     $permissions = true;
@@ -390,4 +379,100 @@ function local_page_pluginfile($course, $birecordorcm, $context, $filearea, $arg
 
     // Serve the requested file to the user.
     send_stored_file($file, null, 0, $forcedownload, $options);
+}
+
+/**
+ * The entries of a page's access level, in the order they were written.
+ *
+ * The access level is a comma-separated list of capability names, each optionally prefixed with "!".
+ * An entry that is empty once trimmed (a trailing comma) is left out. A bare "!" is kept, with an
+ * empty capability, so that the edit form can refuse it.
+ *
+ * @param string $accesslevel The access level, as stored or as typed
+ * @return array One array per entry, with keys 'entry' (as written, trimmed), 'capability' and 'negated'
+ */
+function local_page_access_level_entries(string $accesslevel): array {
+    $entries = [];
+    foreach (explode(',', $accesslevel) as $entry) {
+        $entry = trim($entry);
+        if ($entry === '') {
+            continue;
+        }
+        $negated = substr($entry, 0, 1) === '!';
+        $entries[] = [
+            'entry' => $entry,
+            'capability' => trim($negated ? substr($entry, 1) : $entry),
+            'negated' => $negated,
+        ];
+    }
+    return $entries;
+}
+
+/**
+ * Whether the current user satisfies a page's access level.
+ *
+ * The positive entries are alternatives: when the list names at least one, the user must hold one
+ * of them. The negated entries are exclusions: holding any one of them refuses the user, whatever
+ * positive entry they also hold. Order carries no meaning. A list of negations alone admits
+ * everybody who holds none of them, anonymous visitors included; the edit form refuses to store
+ * one ({@see local_page_access_level_error()}), and this reads the rows stored before it did. An
+ * entry with no capability name is skipped, so it never reaches has_capability(), which would answer
+ * it with a debugging notice and a refusal.
+ *
+ * @param string $accesslevel The stored access level
+ * @param \core\context $context The context the capabilities are read at
+ * @return bool
+ */
+function local_page_access_level_allows(string $accesslevel, \core\context $context): bool {
+    $positives = 0;
+    $holdspositive = false;
+
+    foreach (local_page_access_level_entries($accesslevel) as $entry) {
+        if ($entry['capability'] === '') {
+            continue;
+        }
+        if ($entry['negated']) {
+            if (has_capability($entry['capability'], $context)) {
+                return false;
+            }
+            continue;
+        }
+        $positives++;
+        if (!$holdspositive && has_capability($entry['capability'], $context)) {
+            $holdspositive = true;
+        }
+    }
+
+    return $positives === 0 || $holdspositive;
+}
+
+/**
+ * Why an access level cannot be stored, or null when it can.
+ *
+ * Refused: an entry naming a capability the site does not define (has_capability() answers false
+ * for it, so a misspelt entry locks every reader out and a misspelt negation lets every reader in),
+ * and a list with no positive entry ({@see local_page_access_level_allows()} would admit everybody
+ * who holds none of the negated capabilities).
+ *
+ * @param string $accesslevel The access level as typed in the edit form
+ * @return string|null The error message, the offending entry escaped in it
+ */
+function local_page_access_level_error(string $accesslevel): ?string {
+    $entries = local_page_access_level_entries($accesslevel);
+    $positives = 0;
+
+    foreach ($entries as $entry) {
+        // A bare "!" asks about the empty name, which no capability has.
+        if (get_capability_info($entry['capability']) === null) {
+            return get_string('accesslevel_unknowncapability', 'local_page', s($entry['entry']));
+        }
+        if (!$entry['negated']) {
+            $positives++;
+        }
+    }
+
+    if ($entries && $positives === 0) {
+        return get_string('accesslevel_negationonly', 'local_page');
+    }
+    return null;
 }
