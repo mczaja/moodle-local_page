@@ -295,4 +295,25 @@ class pages_edit_product_form extends moodleform {
         $mform->addElement('hidden', 'id', null);
         $mform->setType('id', PARAM_INT); // Set the type for the ID field.
     }
+
+    /**
+     * Server-side validation.
+     *
+     * The access level is refused when local_page_access_level_error() names a reason: a capability the
+     * site does not define, or a list of negations alone.
+     *
+     * @param array $data Submitted values, "fieldname" => value
+     * @param array $files Uploaded files
+     * @return array Errors keyed by element name, empty when everything is acceptable
+     */
+    public function validation($data, $files) {
+        $errors = parent::validation($data, $files);
+
+        $accesslevelerror = local_page_access_level_error((string) ($data['accesslevel'] ?? ''));
+        if ($accesslevelerror !== null) {
+            $errors['accesslevel'] = $accesslevelerror;
+        }
+
+        return $errors;
+    }
 }
