@@ -78,19 +78,7 @@ if (!$canview) {
     $PAGE->set_title($custompage->pagename);
     $statusbadge = $custompage->status;
 
-    $metatags = [
-        'description' => $custompage->metadescription,
-        'keywords' => $custompage->metakeywords,
-        'author' => $custompage->metaauthor,
-        'og:title' => $custompage->metatitle,
-        'robots' => $custompage->metarobots,
-    ];
-
-    foreach ($metatags as $name => $content) {
-        if (!empty($content)) {
-            $headseo .= html_writer::empty_tag('meta', ['name' => $name, 'content' => $content]) . "\n";
-        }
-    }
+    $headseo .= local_page_name_meta_tags($custompage, $context);
 
     $fs = get_file_storage();
     $files = $fs->get_area_files($context->id, 'local_page', 'ogimage', $custompage->id, 'sortorder', false);
@@ -117,9 +105,11 @@ if (!$canview) {
         $canonicalurl = new moodle_url('/local/page/index.php', ['id' => $custompage->id]);
     }
 
-    $headseo .= html_writer::empty_tag('meta', ['property' => 'og:site_name', 'content' => $SITE->fullname]) . "\n";
+    $sitename = local_page_head_text($SITE->fullname, $context);
+    $headseo .= html_writer::empty_tag('meta', ['property' => 'og:site_name', 'content' => $sitename]) . "\n";
     $headseo .= html_writer::empty_tag('meta', ['property' => 'og:type', 'content' => 'website']) . "\n";
-    $headseo .= html_writer::empty_tag('meta', ['property' => 'og:title', 'content' => $custompage->pagename]) . "\n";
+    $ogtitle = local_page_og_title($custompage, $context);
+    $headseo .= html_writer::empty_tag('meta', ['property' => 'og:title', 'content' => $ogtitle]) . "\n";
     $headseo .= html_writer::empty_tag('meta', ['property' => 'og:url', 'content' => $canonicalurl->out(false)]) . "\n";
 
     $additionalhead = get_config('local_page', 'additionalhead') ? (string) $custompage->meta : '';
