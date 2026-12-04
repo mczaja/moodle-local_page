@@ -265,6 +265,67 @@ function local_page_pages_referencing_pagecontent_file(int $contextid, string $f
 }
 
 /**
+ * A stored head text as the head shows it: filtered, stripped of tags and trimmed, never escaped.
+ *
+ * The SEO fields keep what was typed, multilang spans included, so they go through format_string() as a
+ * heading would; like a heading, they are filtered only while "Filter all strings" is on. Escape is off
+ * because html_writer escapes the attribute, once.
+ *
+ * @param string|null $value The stored text
+ * @param \core\context $context The context to format in
+ * @return string The plain spelling, or '' when there is nothing to show
+ */
+function local_page_head_text(?string $value, \core\context $context): string {
+    return trim(format_string((string) $value, true, ['context' => $context, 'escape' => false]));
+}
+
+/**
+ * The og:title of a page: its meta title when it has one, its name otherwise.
+ *
+ * The meta title is the title written for sharing, so it is what a link preview should show. It is read
+ * as a property, not through isset() or ??, which a {@see \local_page\custompage} answers through
+ * __isset().
+ *
+ * @param object $page Row from {local_page} (stdClass) or {@see \local_page\custompage}
+ * @param \core\context $context The context to format in
+ * @return string The plain spelling
+ */
+function local_page_og_title(object $page, \core\context $context): string {
+    $metatitle = local_page_head_text($page->metatitle, $context);
+
+    return $metatitle !== '' ? $metatitle : local_page_head_text($page->pagename, $context);
+}
+
+/**
+ * The name= meta tags of a page's head: description, keywords, author and robots, each one only when set.
+ *
+ * og:title is not among them: Open Graph readers look for property=, never name=, and the page's one
+ * og:title comes from {@see local_page_og_title()}.
+ *
+ * @param object $page Row from {local_page} (stdClass) or {@see \local_page\custompage}
+ * @param \core\context $context The context to format in
+ * @return string One meta tag per line
+ */
+function local_page_name_meta_tags(object $page, \core\context $context): string {
+    $fields = [
+        'description' => $page->metadescription,
+        'keywords' => $page->metakeywords,
+        'author' => $page->metaauthor,
+        'robots' => $page->metarobots,
+    ];
+
+    $html = '';
+    foreach ($fields as $name => $value) {
+        $content = local_page_head_text($value, $context);
+        if ($content !== '') {
+            $html .= html_writer::empty_tag('meta', ['name' => $name, 'content' => $content]) . "\n";
+        }
+    }
+
+    return $html;
+}
+
+/**
  * Whether the current user may fetch a pagecontent area file via pluginfile.php.
  *
  * @param int $contextid System context id
